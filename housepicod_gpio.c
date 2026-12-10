@@ -199,6 +199,12 @@ static long long housepicod_gpio_timestamp (void) {
 static void housepicod_gpio_tap (const char *action, const char *device,
                                  const uint8_t *data, int length) {
 
+    // Log error reports as events, even if there is no active capture.
+    if (data && (length <= 0)) {
+        houselog_event ("TTY", device, "ERROR",
+                        "%s: %s", action, (const char *)data);
+    }
+
     if (!housecapture_active (PicodCapture)) return;
 
     const char *sep = strrchr (device, '/');
