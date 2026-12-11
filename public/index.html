@@ -168,6 +168,7 @@ window.onload = function() {
        command.onreadystatechange = function () {
            if (command.readyState === 4 && command.status === 200) {
                picodShowConfig (JSON.parse(command.responseText));
+               LatestStatus = 0; // Force a refresh
                picodStatus();
            }
        }
