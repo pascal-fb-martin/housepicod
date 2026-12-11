@@ -250,12 +250,12 @@ static struct PicoMap *housepicod_gpio_find_pico (const uint8_t *uid, int *empty
     return 0;
 }
 
-static struct PicoMap *housepicod_gpio_add_pico (const uint8_t *uid) {
+static struct PicoMap *housepicod_gpio_add_pico (const uint8_t *uid, int cfg) {
 
     int empty;
     struct PicoMap *dev = housepicod_gpio_find_pico (uid, &empty);
     if (dev) {
-        dev->inuse = 1;
+        if (cfg) dev->inuse = 1; // Promote if present in the configuration
         return dev; // This was a known Pico device, nothing to update.
     }
 
@@ -268,7 +268,7 @@ static struct PicoMap *housepicod_gpio_add_pico (const uint8_t *uid) {
         PicoDevices[empty] = malloc (sizeof(struct PicoMap));
     dev = PicoDevices[empty];
 
-    dev->inuse = 1;
+    dev->inuse = cfg;
     dev->detected = 0;
     dev->appeared = 0;
     dev->configured = 0;
@@ -404,13 +404,17 @@ static void housepicod_gpio_submit (int index) {
     }
 }
 
+static const char *housepicod_gpio_uidprint (const uint8_t *uid) {
+    static char ascii[20];
+    snprintf (ascii, sizeof(ascii), "%02x%02x%02x%02x%02x%02x%02x%02x",
+              uid[0], uid[1], uid[2], uid[3],
+              uid[4], uid[5], uid[6], uid[7]);
+    return ascii;
+}
+
 static const char *housepicod_gpio_uidascii (struct PicoMap *dev) {
 
-    static char uid[20];
-    snprintf (uid, sizeof(uid), "%02x%02x%02x%02x%02x%02x%02x%02x",
-              dev->uid[0], dev->uid[1], dev->uid[2], dev->uid[3],
-              dev->uid[4], dev->uid[5], dev->uid[6], dev->uid[7]);
-     return uid;
+    return housepicod_gpio_uidprint (dev->uid);
 }
 
 static void housepicod_gpio_configure_pico (struct PicoMap *dev)  {
@@ -487,38 +491,6 @@ static void housepicod_gpio_unplugged (struct PicoMap *dev) {
     }
 }
 
-static void housepicod_gpio_refresh_pico (void) {
-
-    // Update the list of detected Pico devices.
-    int i;
-    for (i = 0; i < PicoDevicesCount; ++i) {
-        if (PicoDevices[i]) PicoDevices[i]->detected = 0;
-    }
-    int count = picod_count ();
-    while (count--) {
-        const uint8_t *uid = picod_uid (count);
-        if (!uid) continue;
-        struct PicoMap *dev = housepicod_gpio_find_pico (uid, 0);
-        if (!dev) continue; // Ignore devices never present in a configuration
-
-        housepicod_gpio_detected (dev, count);
-    }
-
-    // Prune out the Pico devices that are neither referenced in
-    // the current configuration and have not been detected.
-    // Those Pico device that remain are forcefully reconfigured to match
-    // the new list of points.
-    for (i = 0; i < PicoDevicesCount; ++i) {
-        struct PicoMap *dev = PicoDevices[i];
-        if (!dev) continue;
-        if (!dev->inuse && !dev->detected) {
-            housepicod_gpio_unplugged (dev);
-            continue;
-        }
-        housepicod_gpio_configure_pico (dev);
-    }
-}
-
 static int housepicod_gpio_to_mode (const char *text) {
 
    // Default is output for compatibility with previous versions.
@@ -566,7 +538,7 @@ static void housepicod_gpio_detect (void) {
     while (count-- > 0) {
         const uint8_t *uid = picod_uid (count);
         if (uid) {
-            dev = housepicod_gpio_find_pico (uid, 0);
+            dev = housepicod_gpio_add_pico (uid, 0);
             if (dev) {
                 housepicod_gpio_detected (dev, count);
 
@@ -716,7 +688,7 @@ const char *housepicod_gpio_refresh (void) {
             InputIndex[InputCount++] = count;
 
         // Link all GPIO points to their Pico device.
-        struct PicoMap *dev = housepicod_gpio_add_pico (Gpios[count].uid);
+        struct PicoMap *dev = housepicod_gpio_add_pico (Gpios[count].uid, 1);
         if (dev) {
             int j = dev->pincount++;
             if (j < PICOMAXGPIO) {
@@ -747,8 +719,7 @@ const char *housepicod_gpio_refresh (void) {
     // Now that the points configuration has been retrieved,
     // initialize the access to the GPIO.
     //
-    housepicod_gpio_refresh_pico ();
-    housepicod_gpio_detect (); // To register the file descriptors.
+    housepicod_gpio_detect ();
 
     return 0;
 }
@@ -879,12 +850,13 @@ void housepicod_gpio_status (ParserContext context, int root) {
     struct PicoMap *dev;
     for (i = 0; i < PicoDevicesCount; ++i) {
         dev = PicoDevices[i];
-        if (!dev || !dev->inuse) continue;
+        if (!dev) continue;
         int pico = echttp_json_add_object (context, devices, 0);
         echttp_json_add_string (context, pico, "uid", housepicod_gpio_uidascii (dev));
         echttp_json_add_integer (context, pico, "version", dev->version);
         echttp_json_add_integer (context, pico, "detected", (long long)dev->appeared);
         echttp_json_add_integer (context, pico, "configured", (long long)dev->configured);
+        if (dev->inuse) echttp_json_add_bool (context, pico, "used", 1);
         echttp_json_add_string (context, pico, "tty", dev->tty);
     }
 }

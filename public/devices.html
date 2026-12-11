@@ -14,6 +14,14 @@ const dateOption = {year: 'numeric',
 
 var LatestStatus = 0;
 
+function compareDevice (a, b) {
+    var uida = a.uid.toUpperCase();
+    var uidb = b.uid.toUpperCase();
+    if (uida < uidb) return -1;
+    if (uida > uidb) return 1;
+    return 0;
+}
+
 function picodShow (response) {
 
     if (!LatestStatus) {
@@ -27,7 +35,7 @@ function picodShow (response) {
         table.deleteRow(i);
     }
 
-    var devices = response.control.devices;
+    var devices = response.control.devices.sort (compareDevice);
     for (var i = devices.length - 1; i >= 0; i--) {
         var row = table.insertRow();
         var dev = devices[i];
@@ -51,6 +59,10 @@ function picodShow (response) {
         } else {
             column.innerHTML = '';
         }
+        row.appendChild(column);
+
+        column = document.createElement("td");
+        column.innerHTML = (dev.used)?'Yes':'No';
         row.appendChild(column);
 
         column = document.createElement("td");
@@ -102,7 +114,8 @@ window.onload = function() {
          <th width="25%">UID</th>
          <th width="20%">VERSION</th>
          <th width="20%">DETECTED</th>
-         <th width="35%">TTY</th>
+         <th width="5%">USED</th>
+         <th width="30%">TTY</th>
       </tr>
    </table>
    </article>

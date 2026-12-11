@@ -9,6 +9,8 @@ var KnownPoints = new Array();
 
 function picodShowStatus (response) {
 
+    if (KnownPoints.length <= 0) return; // No config shown yet
+
     if (!LatestStatus) {
         var title = response.host+' - Picod Control';
         document.getElementsByTagName ('title')[0].innerHTML = title;
@@ -79,6 +81,10 @@ window.onload = function() {
 
    function picodShowConfig (response) {
       var iolist = document.getElementsByClassName ('iolist')[0];
+      for (var i = iolist.rows.length - 1; i > 0; i--) {
+          iolist.deleteRow(i);
+      }
+      KnownPoints = new Array();
       var points = response.picod.points;
       for (var i = 0; i < points.length; i++) {
            var point = points[i];
@@ -162,13 +168,13 @@ window.onload = function() {
        command.onreadystatechange = function () {
            if (command.readyState === 4 && command.status === 200) {
                picodShowConfig (JSON.parse(command.responseText));
-               picodStatus();
-               setInterval (picodStatus, 1000);
            }
        }
        command.send(null);
    }
    picodConfig();
+   setInterval (picodStatus, 1000);
+   setInterval (picodConfig, 10000);
 };
 </script>
 <head>
