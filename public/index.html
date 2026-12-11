@@ -5,6 +5,7 @@
 <script>
 
 var LatestStatus = 0;
+var LatestConfig = 0;
 var KnownPoints = new Array();
 
 function picodShowStatus (response) {
@@ -80,6 +81,9 @@ function controlClick () {
 window.onload = function() {
 
    function picodShowConfig (response) {
+
+      if (response.latest) LatestConfig = response.latest;
+
       var iolist = document.getElementsByClassName ('iolist')[0];
       for (var i = iolist.rows.length - 1; i > 0; i--) {
           iolist.deleteRow(i);
@@ -163,8 +167,12 @@ window.onload = function() {
    }
 
    function picodConfig () {
+
+       var url = "/picod/config";
+       if (LatestConfig) url += "?known=" + LatestConfig;
+
        var command = new XMLHttpRequest();
-       command.open("GET", "/picod/config");
+       command.open("GET", url);
        command.onreadystatechange = function () {
            if (command.readyState === 4 && command.status === 200) {
                picodShowConfig (JSON.parse(command.responseText));

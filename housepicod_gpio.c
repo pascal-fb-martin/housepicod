@@ -720,6 +720,7 @@ const char *housepicod_gpio_refresh (void) {
     // initialize the access to the GPIO.
     //
     housepicod_gpio_detect ();
+    housestate_changed (LiveGpioState);
 
     return 0;
 }

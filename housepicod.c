@@ -203,6 +203,8 @@ static const char *pico_config (const char *method, const char *uri,
                                 const char *data, int length) {
 
     if (strcmp ("GET", method) == 0) {
+
+        if (housepicod_gpio_same ()) return "";
         echttp_content_type_json ();
         return houseconfig_current();
     }
