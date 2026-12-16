@@ -19,6 +19,7 @@ function saveConfig () {
         var prefix = 'gpio_'+i+'_';
         var point = new Object();
         point.name = form.iolistform[prefix+'name'].value;
+        if (!point.name) continue; // Skip unamed points.
         point.uid = form.iolistform[prefix+'uid'].value;
         point.gpio = parseInt(form.iolistform[prefix+'gpio'].value);
         point.mode = form.iolistform[prefix+'mode'].value;

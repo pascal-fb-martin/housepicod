@@ -20,6 +20,18 @@
  *
  * housepicod_gpio.c - Access GPIO pins on attached RPi Pico devices
  *
+ * This module mostly relies on the picod alert mechanism: all points are
+ * configured for alerts, and point changes are detected when an alert
+ * is received. There are two exceptions:
+ *
+ * - On RPi Pico device detection and configuration, a read is immediately
+ *   performed to set an initial state. This program cannot wait for an elusive
+ *   change that might not happen for eons.
+ *
+ * - On periodic recall poll: a read is performed at a slow pace to catch
+ *   possible missed changes. This also facilitates the detection of
+ *   non-responding devices.
+ *
  * SYNOPSYS:
  *
  * const char *housepicod_gpio_initialize (int argc, const char **argv);
@@ -123,6 +135,8 @@
 #define HOUSE_GPIO_PERIOD_MIN     10   // Milliseconds.
 #define HOUSE_GPIO_SCAN_TIMEOUT   15   // Seconds.
 
+#define HOUSEGPIO_RECALL_PERIOD   30   // Seconds.
+
 #define PICOUIDSIZE 8
 #define PICOMAXGPIO 30
 
@@ -211,7 +225,8 @@ static void housepicod_gpio_tap (const char *action, const char *device,
     if (sep) device = sep + 1;
 
     if (length <= 0) {
-        housecapture_record (PicodCapture, device, action, (const char *)data);
+        housecapture_record
+            (PicodCapture, device, action, "%s", (const char *)data);
         return;
     }
 
@@ -708,8 +723,8 @@ const char *housepicod_gpio_refresh (void) {
     if (count != GpioCount) {
         houselog_trace (HOUSE_FAILURE, "GPIO",
                         "Ignoring %d invalid points\n", GpioCount-count);
-        if (GpioCount <= 0) return "no valid point found";
         GpioCount = count; // Adjust the count to include valid entries only.
+        if (count <= 0) return "no valid point found";
     }
 
     // The list of points changed: remove all references to the old names
@@ -878,6 +893,22 @@ void housepicod_gpio_periodic (time_t now) {
         // Check for pulses here if there is no active fast scan.
         // Otherwise the fast scan takes care of the pulses.
         housepicod_gpio_checkpulses (now * 1000); // Pulses in milliseconds.
+    }
+
+    static time_t LastRecallPoll;
+    if (!LastRecallPoll) {
+        LastRecallPoll = now;
+    } else if (now >= LastRecallPoll + HOUSEGPIO_RECALL_PERIOD) {
+        int i;
+        for (i = 0; i < PicoDevicesCount; ++i) {
+            struct PicoMap *dev = PicoDevices[i];
+            if (dev && dev->configured) {
+                int index = picod_start (dev->uid);
+                picod_gpio_read (index, housepicod_gpio_read_response, 0);
+                housepicod_gpio_submit (index);
+            }
+        }
+        LastRecallPoll = now;
     }
 }
 
