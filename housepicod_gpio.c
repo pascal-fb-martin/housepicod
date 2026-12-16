@@ -221,13 +221,15 @@ static void housepicod_gpio_tap (const char *action, const char *device,
 
     if (!housecapture_active (PicodCapture)) return;
 
-    const char *sep = strrchr (device, '/');
-    if (sep) device = sep + 1;
+    const char *base = strrchr (device, '/');
+    base = base ? base+1 : device;
 
     if (length <= 0) {
         if (data)
             housecapture_record
-                (PicodCapture, device, action, "%s", (const char *)data);
+                (PicodCapture, base, action, "%s", (const char *)data);
+        else if (device != base)
+            housecapture_record (PicodCapture, base, action, "%s", device);
         else
             housecapture_record (PicodCapture, device, action, 0);
         return;
@@ -240,7 +242,7 @@ static void housepicod_gpio_tap (const char *action, const char *device,
         cursor += snprintf (buffer+cursor, sizeof(buffer)-cursor,
                             "%02x", *data++);
     }
-    housecapture_record (PicodCapture, device, action, "%s", buffer);
+    housecapture_record (PicodCapture, base, action, "%s", buffer);
 }
 
 static struct PicoMap *housepicod_gpio_find_pico (const uint8_t *uid, int *empty) {
