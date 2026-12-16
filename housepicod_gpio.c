@@ -225,8 +225,11 @@ static void housepicod_gpio_tap (const char *action, const char *device,
     if (sep) device = sep + 1;
 
     if (length <= 0) {
-        housecapture_record
-            (PicodCapture, device, action, "%s", (const char *)data);
+        if (data)
+            housecapture_record
+                (PicodCapture, device, action, "%s", (const char *)data);
+        else
+            housecapture_record (PicodCapture, device, action, 0);
         return;
     }
 
