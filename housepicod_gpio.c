@@ -588,7 +588,9 @@ static void housepicod_gpio_detect (void) {
 }
 
 static void housepicod_gpio_scanner (int fd, int mode) {
-    housepicod_gpio_checkpulses (housepicod_gpio_timestamp());
+    long long timestamp = housepicod_gpio_timestamp ();
+    housepicod_gpio_checkpulses (timestamp);
+    if (GpioFastScanEnd) housepicod_memory_done (timestamp);
 }
 
 void housepicod_gpio_enablefast (int duration) {
@@ -936,7 +938,7 @@ const char *housepicod_gpio_initialize (int argc, const char **argv) {
     if (error) return error;
 
     picod_listen (housepicod_gpio_detect);
-    echttp_fastscan (housepicod_gpio_scanner, 50000); // To handle pulses
+    echttp_fastscan (housepicod_gpio_scanner, 50); // To handle pulses
 
     if (houseconfig_active()) return housepicod_gpio_refresh ();
     return 0;
