@@ -185,8 +185,7 @@ static const char *pico_history (const char *method, const char *uri,
     housepicod_memory_history (since, context, container);
 
     if (sync) {
-        container = echttp_json_add_object (context, top, "status");
-        housepicod_gpio_status (context, container);
+        housepicod_gpio_status (context, top);
     }
 
     const char *error =
